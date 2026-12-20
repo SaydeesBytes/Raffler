@@ -1,0 +1,186 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Cormorant Garamond", Georgia, Cambria, serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #f2f3f0;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f7f7f5;
+  --color-ink: #121619;
+  --color-ink-muted: #4b555c;
+  --color-ink-subtle: #6a737a;
+  --color-border-hairline: #e4e6e1;
+  --color-accent: #121619;
+  --color-accent-hover: #252c31;
+  --color-teal-deep: #1e4652;
+  --color-teal-mid: #2f6170;
+  --color-periwinkle: #6c82b5;
+  --color-periwinkle-soft: #cfd8ee;
+  --color-sand-wash: #efe0c2;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.editorial-card {
+  background-color: #ffffff;
+  border: 1px solid #e4e6e1;
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(18, 22, 25, 0.025);
+}
+
+.editorial-frame {
+  background-color: #ffffff;
+  border: 1px solid rgba(18, 22, 25, 0.08);
+  border-radius: 1.5rem;
+  box-shadow:
+    0 1px 2px rgba(18, 22, 25, 0.03),
+    0 18px 44px rgba(18, 22, 25, 0.045);
+}
+
+/* Vertical fluted ribbed glass surface — luminous periwinkle mist for dark obsidian ink */
+.fluted-periwinkle {
+  background-color: #f3f5fa;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.34) 0px,
+      rgba(255, 255, 255, 0.04) 4px,
+      rgba(92, 114, 162, 0.07) 7px,
+      rgba(255, 255, 255, 0.24) 9px
+    ),
+    radial-gradient(
+      ellipse 78% 95% at 6% 88%,
+      rgba(138, 159, 206, 0.42) 0%,
+      rgba(196, 209, 237, 0.36) 38%,
+      rgba(232, 238, 250, 0.55) 68%,
+      #ffffff 96%
+    );
+}
+
+/* Soft periwinkle header tint for dashboard hero strip */
+.fluted-mist {
+  background-color: #f6f7fa;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.35) 0px,
+      rgba(255, 255, 255, 0.05) 5px,
+      rgba(108, 130, 181, 0.055) 8px,
+      rgba(255, 255, 255, 0.25) 11px
+    ),
+    radial-gradient(
+      ellipse 68% 120% at 6% 95%,
+      rgba(130, 151, 198, 0.28) 0%,
+      rgba(211, 221, 242, 0.22) 42%,
+      rgba(255, 255, 255, 0.94) 84%
+    );
+}
+
+/* Vertical fluted ribbed glass surface — mineral teal (Clarity inspiration) */
+.fluted-teal {
+  background-color: #163741;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.14) 0px,
+      rgba(255, 255, 255, 0.02) 4px,
+      rgba(8, 28, 34, 0.18) 7px,
+      rgba(255, 255, 255, 0.08) 9px
+    ),
+    linear-gradient(
+      180deg,
+      #ffffff 0%,
+      #eef3f4 26%,
+      #9bb4bb 54%,
+      #2d5e6c 80%,
+      #102d36 100%
+    );
+}
+
+.fluted-teal-soft {
+  background-color: #f4f7f7;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.35) 0px,
+      rgba(255, 255, 255, 0.04) 5px,
+      rgba(30, 70, 82, 0.055) 8px,
+      rgba(255, 255, 255, 0.25) 11px
+    ),
+    linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(232, 240, 242, 0.65) 55%,
+      rgba(45, 94, 108, 0.18) 100%
+    );
+}
+
+/* Unified focus rings for keyboard accessibility */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #2f6170;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Hairline scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cfd2cb;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #aeb3a9;
+}

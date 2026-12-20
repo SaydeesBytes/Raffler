@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "Campaign": {
+      "title": "Campaign",
+      "description": "Giveaway campaign configuration, brand kit, custom form schema, and social keyword triggers.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "prizeTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "status": { "type": "string", "enum": ["draft", "active", "paused", "completed"] },
+        "drawTemplate": { "type": "string", "enum": ["wheel", "ballot", "scratch"] },
+        "socialPlatform": { "type": "string", "enum": ["instagram", "tiktok", "x", "youtube", "linkedin", "threads", "multi"] },
+        "triggerKeyword": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "requireTag": { "type": "boolean" },
+        "endsAt": { "type": "string", "maxLength": 40 },
+        "brandKit": { "type": "object" },
+        "customFields": { "type": "array" },
+        "workflowType": { "type": "string", "enum": ["giveaway", "survey", "creators", "leads"] },
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "title", "prizeTitle", "description", "status",
+        "drawTemplate", "socialPlatform", "triggerKeyword", "requireTag",
+        "endsAt", "brandKit", "customFields", "createdAt", "updatedAt"
+      ]
+    },
+    "Entry": {
+      "title": "Entry",
+      "description": "Individual giveaway participant submission captured from either the web form or social comment/reply.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["form", "social"] },
+        "platform": { "type": "string", "enum": ["web", "instagram", "tiktok", "x", "youtube", "linkedin", "threads"] },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 160 },
+        "handle": { "type": "string", "maxLength": 64 },
+        "commentText": { "type": "string", "maxLength": 500 },
+        "ageGroup": { "type": "string", "enum": ["18-24", "25-34", "35-44", "45-54", "55+", "unspecified"] },
+        "gender": { "type": "string", "enum": ["woman", "man", "non-binary", "unspecified"] },
+        "region": { "type": "string", "enum": ["North America", "Europe", "UK", "Asia-Pacific", "Latin America", "Africa & ME", "Unspecified"] },
+        "primaryInterest": { "type": "string", "maxLength": 60 },
+        "motivation": { "type": "string", "enum": ["Early Adopter", "Value Seeker", "Community Advocate", "Gift Buyer", "Brand Enthusiast", "Curious Explorer"] },
+        "discoverySource": { "type": "string", "enum": ["Feed Post", "Reel / Short Video", "Creator Collab", "Story", "Newsletter", "Friend Referral", "Direct Link"] },
+        "sentiment": { "type": "string", "enum": ["excited", "positive", "curious", "neutral"] },
+        "qualified": { "type": "boolean" },
+        "isWinner": { "type": "boolean" },
+        "customAnswers": { "type": "object" },
+        "scoutingTier": { "type": "string", "enum": ["none", "nano", "micro", "mid", "macro", "ugc"] },
+        "scoutingStatus": { "type": "string", "enum": ["new", "shortlisted", "contacted", "approved"] },
+        "scoutingScore": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "campaignId", "channel", "platform", "displayName",
+        "email", "handle", "commentText", "ageGroup", "gender", "region",
+        "primaryInterest", "motivation", "discoverySource", "sentiment",
+        "qualified", "isWinner", "customAnswers", "createdAt"
+      ]
+    },
+    "DrawRecord": {
+      "title": "DrawRecord",
+      "description": "Audit log of an executed winner or backup runner-up selection draw.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "winnerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "winnerHandle": { "type": "string", "maxLength": 64 },
+        "winnerChannel": { "type": "string", "enum": ["form", "social"] },
+        "winnerPlatform": { "type": "string", "enum": ["web", "instagram", "tiktok", "x", "youtube", "linkedin", "threads"] },
+        "templateUsed": { "type": "string", "enum": ["wheel", "ballot", "scratch"] },
+        "prizeTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "poolSize": { "type": "number" },
+        "verificationCode": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "drawRole": { "type": "string", "enum": ["winner", "backup"] },
+        "drawnAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "campaignId", "entryId", "winnerName", "winnerHandle",
+        "winnerChannel", "winnerPlatform", "templateUsed", "prizeTitle",
+        "poolSize", "verificationCode", "drawnAt"
+      ]
+    },
+    "SavedBrandKit": {
+      "title": "SavedBrandKit",
+      "description": "Reusable brand identity preset saved across a marketer's giveaway campaigns.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "brandKit": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "brandKit", "createdAt"]
+    },
+    "PublicVerification": {
+      "title": "PublicVerification",
+      "description": "PII-free public proof certificate for a completed draw referenced by verificationCode.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verificationCode": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "primaryColor": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "campaignTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "prizeTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "winnerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "winnerHandle": { "type": "string", "maxLength": 64 },
+        "winnerPlatform": { "type": "string", "enum": ["web", "instagram", "tiktok", "x", "youtube", "linkedin", "threads"] },
+        "templateUsed": { "type": "string", "enum": ["wheel", "ballot", "scratch"] },
+        "drawRole": { "type": "string", "enum": ["winner", "backup"] },
+        "poolSize": { "type": "number" },
+        "weightedPoolSize": { "type": "number" },
+        "drawnAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "campaignId", "verificationCode", "brandName", "primaryColor",
+        "campaignTitle", "prizeTitle", "winnerName", "winnerHandle", "winnerPlatform",
+        "templateUsed", "drawRole", "poolSize", "weightedPoolSize", "drawnAt"
+      ]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Business workspace container for multi-member teams.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "businessType": { "type": "string", "enum": ["brand", "agency", "creator", "ecommerce", "startup"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "businessType", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "WorkspaceMember": {
+      "title": "WorkspaceMember",
+      "description": "Member role assignment within a business workspace.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["owner", "admin", "editor", "analyst"] },
+        "inviteId": { "type": "string", "maxLength": 128 },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "uid", "email", "displayName", "role", "joinedAt"]
+    },
+    "WorkspaceInvite": {
+      "title": "WorkspaceInvite",
+      "description": "Pending or accepted team member invitation addressed by email.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "editor", "analyst"] },
+        "invitedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "workspaceName", "email", "role", "invitedByUid", "status", "createdAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Explicit admin allowlist document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Business workspaces owned and shared by marketing teams."
+    },
+    "/workspaces/{workspaceId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/WorkspaceMember" },
+      "description": "Team member profiles and RBAC roles within a workspace."
+    },
+    "/workspaceInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/WorkspaceInvite" },
+      "description": "Email-addressed invitations for joining a business workspace."
+    },
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/Campaign" },
+      "description": "Top-level giveaway, survey, creator scouting, and lead campaigns."
+    },
+    "/campaigns/{campaignId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/Entry" },
+      "description": "Participant entries containing PII (email), isolated to owner/workspace team or admin."
+    },
+    "/campaigns/{campaignId}/draws/{drawId}": {
+      "schema": { "$ref": "#/entities/DrawRecord" },
+      "description": "Winner and backup runner-up selection draw logs."
+    },
+    "/brandKits/{kitId}": {
+      "schema": { "$ref": "#/entities/SavedBrandKit" },
+      "description": "Reusable brand identity kits owned by individual marketers."
+    },
+    "/verifications/{code}": {
+      "schema": { "$ref": "#/entities/PublicVerification" },
+      "description": "PII-free public draw proof certificates addressable by verification code."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Platform admin role markers."
+    }
+  }
+}

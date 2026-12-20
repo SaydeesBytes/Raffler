@@ -1,0 +1,6 @@
+{
+  "name": "Raffler",
+  "description": "Automated giveaway studio with branded draw templates, dual-channel social and web entries, and real-time audience analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

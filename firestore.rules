@@ -1,0 +1,577 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'falodunsadie2003@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidBrandKit(kit) {
+      return kit is map &&
+        kit.keys().hasAll(['brandName', 'primaryColor', 'secondaryColor', 'accentColor', 'surfaceColor', 'logoUrl', 'bannerUrl', 'tagline', 'foilStyle', 'backgroundPattern']) &&
+        kit.keys().hasOnly(['brandName', 'primaryColor', 'secondaryColor', 'accentColor', 'surfaceColor', 'logoUrl', 'bannerUrl', 'tagline', 'foilStyle', 'backgroundPattern', 'fontFamily']) &&
+        isValidString(kit.brandName, 1, 60) &&
+        isValidString(kit.primaryColor, 4, 24) &&
+        isValidString(kit.secondaryColor, 4, 24) &&
+        isValidString(kit.accentColor, 4, 24) &&
+        isValidString(kit.surfaceColor, 4, 24) &&
+        isValidString(kit.logoUrl, 0, 500) &&
+        isValidString(kit.bannerUrl, 0, 500) &&
+        isValidString(kit.tagline, 0, 120) &&
+        kit.foilStyle in ['silver', 'gold', 'cobalt', 'matte'] &&
+        kit.backgroundPattern in ['solid', 'grid', 'dots', 'diagonal'] &&
+        (!('fontFamily' in kit) || kit.fontFamily in ['jakarta', 'fraunces', 'archivo', 'mono']);
+    }
+
+    function isValidCustomFields(fields) {
+      return fields is list && fields.size() <= 8 && (
+        fields.size() == 0 || (fields[0] is map && fields[0].keys().hasOnly(['id', 'label', 'type', 'required', 'options']))
+      );
+    }
+
+    function isValidCampaign(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'prizeTitle', 'description', 'status',
+          'drawTemplate', 'socialPlatform', 'triggerKeyword', 'requireTag',
+          'endsAt', 'brandKit', 'customFields', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'prizeTitle', 'description', 'status',
+          'drawTemplate', 'socialPlatform', 'triggerKeyword', 'requireTag',
+          'endsAt', 'brandKit', 'customFields', 'workflowType', 'workspaceId',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.title, 2, 120) &&
+        isValidString(data.prizeTitle, 2, 140) &&
+        isValidString(data.description, 0, 600) &&
+        data.status in ['draft', 'active', 'paused', 'completed'] &&
+        data.drawTemplate in ['wheel', 'ballot', 'scratch'] &&
+        data.socialPlatform in ['instagram', 'tiktok', 'x', 'youtube', 'linkedin', 'threads', 'multi'] &&
+        isValidString(data.triggerKeyword, 1, 60) &&
+        data.requireTag is bool &&
+        isValidString(data.endsAt, 0, 40) &&
+        isValidBrandKit(data.brandKit) &&
+        isValidCustomFields(data.customFields) &&
+        (!('workflowType' in data) || data.workflowType in ['giveaway', 'survey', 'creators', 'leads']) &&
+        (!('workspaceId' in data) || isValidId(data.workspaceId)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEntry(data, campaignId) {
+      return data.keys().hasAll([
+          'ownerId', 'campaignId', 'channel', 'platform', 'displayName',
+          'email', 'handle', 'commentText', 'ageGroup', 'gender', 'region',
+          'primaryInterest', 'motivation', 'discoverySource', 'sentiment',
+          'qualified', 'isWinner', 'customAnswers', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'campaignId', 'channel', 'platform', 'displayName',
+          'email', 'handle', 'commentText', 'ageGroup', 'gender', 'region',
+          'primaryInterest', 'motivation', 'discoverySource', 'sentiment',
+          'qualified', 'isWinner', 'customAnswers',
+          'scoutingTier', 'scoutingStatus', 'scoutingScore', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.campaignId == campaignId &&
+        isValidId(data.campaignId) &&
+        data.channel in ['form', 'social'] &&
+        data.platform in ['web', 'instagram', 'tiktok', 'x', 'youtube', 'linkedin', 'threads'] &&
+        isValidString(data.displayName, 1, 80) &&
+        isValidString(data.email, 0, 160) &&
+        isValidString(data.handle, 0, 64) &&
+        isValidString(data.commentText, 0, 500) &&
+        data.ageGroup in ['18-24', '25-34', '35-44', '45-54', '55+', 'unspecified'] &&
+        data.gender in ['woman', 'man', 'non-binary', 'unspecified'] &&
+        data.region in ['North America', 'Europe', 'UK', 'Asia-Pacific', 'Latin America', 'Africa & ME', 'Unspecified'] &&
+        isValidString(data.primaryInterest, 0, 60) &&
+        data.motivation in ['Early Adopter', 'Value Seeker', 'Community Advocate', 'Gift Buyer', 'Brand Enthusiast', 'Curious Explorer'] &&
+        data.discoverySource in ['Feed Post', 'Reel / Short Video', 'Creator Collab', 'Story', 'Newsletter', 'Friend Referral', 'Direct Link'] &&
+        data.sentiment in ['excited', 'positive', 'curious', 'neutral'] &&
+        data.qualified is bool &&
+        data.isWinner is bool &&
+        data.customAnswers is map &&
+        data.customAnswers.size() <= 8 &&
+        (!('scoutingTier' in data) || data.scoutingTier in ['none', 'nano', 'micro', 'mid', 'macro', 'ugc']) &&
+        (!('scoutingStatus' in data) || data.scoutingStatus in ['new', 'shortlisted', 'contacted', 'approved']) &&
+        (!('scoutingScore' in data) || (data.scoutingScore is number && data.scoutingScore >= 0 && data.scoutingScore <= 5)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDrawRecord(data, campaignId) {
+      return data.keys().hasAll([
+          'ownerId', 'campaignId', 'entryId', 'winnerName', 'winnerHandle',
+          'winnerChannel', 'winnerPlatform', 'templateUsed', 'prizeTitle',
+          'poolSize', 'verificationCode', 'drawnAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'campaignId', 'entryId', 'winnerName', 'winnerHandle',
+          'winnerChannel', 'winnerPlatform', 'templateUsed', 'prizeTitle',
+          'poolSize', 'verificationCode', 'drawRole', 'drawnAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.campaignId == campaignId &&
+        isValidId(data.campaignId) &&
+        isValidId(data.entryId) &&
+        isValidString(data.winnerName, 1, 80) &&
+        isValidString(data.winnerHandle, 0, 64) &&
+        data.winnerChannel in ['form', 'social'] &&
+        data.winnerPlatform in ['web', 'instagram', 'tiktok', 'x', 'youtube', 'linkedin', 'threads'] &&
+        data.templateUsed in ['wheel', 'ballot', 'scratch'] &&
+        isValidString(data.prizeTitle, 1, 140) &&
+        data.poolSize is number &&
+        data.poolSize >= 1 &&
+        data.poolSize <= 1000000 &&
+        data.verificationCode is string &&
+        data.verificationCode.size() >= 6 &&
+        data.verificationCode.size() <= 32 &&
+        data.verificationCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        (!('drawRole' in data) || data.drawRole in ['winner', 'backup']) &&
+        data.drawnAt is timestamp;
+    }
+
+    function isValidSavedBrandKit(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'brandKit', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'brandKit', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.name, 2, 60) &&
+        isValidBrandKit(data.brandKit) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVerification(data, code) {
+      return data.keys().hasAll([
+          'ownerId', 'campaignId', 'verificationCode', 'brandName', 'primaryColor',
+          'campaignTitle', 'prizeTitle', 'winnerName', 'winnerHandle', 'winnerPlatform',
+          'templateUsed', 'drawRole', 'poolSize', 'weightedPoolSize', 'drawnAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'campaignId', 'verificationCode', 'brandName', 'primaryColor',
+          'campaignTitle', 'prizeTitle', 'winnerName', 'winnerHandle', 'winnerPlatform',
+          'templateUsed', 'drawRole', 'poolSize', 'weightedPoolSize', 'drawnAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.campaignId) &&
+        data.verificationCode == code &&
+        isValidId(data.verificationCode) &&
+        isValidString(data.brandName, 1, 60) &&
+        isValidString(data.primaryColor, 4, 24) &&
+        isValidString(data.campaignTitle, 2, 120) &&
+        isValidString(data.prizeTitle, 2, 140) &&
+        isValidString(data.winnerName, 1, 80) &&
+        isValidString(data.winnerHandle, 0, 64) &&
+        data.winnerPlatform in ['web', 'instagram', 'tiktok', 'x', 'youtube', 'linkedin', 'threads'] &&
+        data.templateUsed in ['wheel', 'ballot', 'scratch'] &&
+        data.drawRole in ['winner', 'backup'] &&
+        data.poolSize is number && data.poolSize >= 1 && data.poolSize <= 1000000 &&
+        data.weightedPoolSize is number && data.weightedPoolSize >= 1 && data.weightedPoolSize <= 5000000 &&
+        data.drawnAt is timestamp;
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['name', 'businessType', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'businessType', 'ownerId', 'memberUids', 'lastInviteId', 'createdAt', 'updatedAt']) &&
+        isValidString(data.name, 2, 60) &&
+        data.businessType in ['brand', 'agency', 'creator', 'ecommerce', 'startup'] &&
+        isValidId(data.ownerId) &&
+        data.memberUids is list &&
+        data.memberUids.size() >= 1 &&
+        data.memberUids.size() <= 50 &&
+        data.ownerId in data.memberUids &&
+        (!('lastInviteId' in data) || isValidId(data.lastInviteId)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceMember(data, workspaceId, memberUid) {
+      return data.keys().hasAll(['workspaceId', 'uid', 'email', 'displayName', 'role', 'joinedAt']) &&
+        data.keys().hasOnly(['workspaceId', 'uid', 'email', 'displayName', 'role', 'inviteId', 'joinedAt']) &&
+        data.workspaceId == workspaceId &&
+        isValidId(data.workspaceId) &&
+        data.uid == memberUid &&
+        isValidId(data.uid) &&
+        isValidString(data.email, 3, 160) &&
+        isValidString(data.displayName, 1, 80) &&
+        data.role in ['owner', 'admin', 'editor', 'analyst'] &&
+        (!('inviteId' in data) || isValidId(data.inviteId)) &&
+        data.joinedAt is timestamp;
+    }
+
+    function isValidWorkspaceInvite(data) {
+      return data.keys().hasAll(['workspaceId', 'workspaceName', 'email', 'role', 'invitedByUid', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['workspaceId', 'workspaceName', 'email', 'role', 'invitedByUid', 'status', 'createdAt']) &&
+        isValidId(data.workspaceId) &&
+        isValidString(data.workspaceName, 2, 60) &&
+        isValidString(data.email, 3, 160) &&
+        data.role in ['admin', 'editor', 'analyst'] &&
+        isValidId(data.invitedByUid) &&
+        data.status in ['pending', 'accepted', 'revoked'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.memberUids;
+    }
+
+    function isWorkspaceRole(workspaceId, roles) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.role in roles;
+    }
+
+    function isValidPendingInviteForCaller(inviteId, workspaceId) {
+      return exists(/databases/$(database)/documents/workspaceInvites/$(inviteId)) &&
+        get(/databases/$(database)/documents/workspaceInvites/$(inviteId)).data.workspaceId == workspaceId &&
+        get(/databases/$(database)/documents/workspaceInvites/$(inviteId)).data.email == request.auth.token.email.lower() &&
+        get(/databases/$(database)/documents/workspaceInvites/$(inviteId)).data.status == 'pending';
+    }
+
+    function isCampaignOwner(campaignId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/campaigns/$(campaignId)) &&
+        get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerId == request.auth.uid;
+    }
+
+    function isCampaignTeamMember(campaignId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/campaigns/$(campaignId)) && (
+          get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerId == request.auth.uid ||
+          ('workspaceId' in get(/databases/$(database)/documents/campaigns/$(campaignId)).data &&
+            isWorkspaceMember(get(/databases/$(database)/documents/campaigns/$(campaignId)).data.workspaceId))
+        );
+    }
+
+    function isCampaignTeamEditor(campaignId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/campaigns/$(campaignId)) && (
+          get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerId == request.auth.uid ||
+          ('workspaceId' in get(/databases/$(database)/documents/campaigns/$(campaignId)).data &&
+            isWorkspaceRole(get(/databases/$(database)/documents/campaigns/$(campaignId)).data.workspaceId, ['owner', 'admin', 'editor']))
+        );
+    }
+
+    // --- Admin Markers (Read-only to clients) ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isVerifiedUser() && (request.auth.uid == adminId || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Business Workspaces ---
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && isVerifiedUser() && (request.auth.uid in existing().memberUids || isAdmin());
+      allow list: if isVerifiedUser() && (request.auth.uid in resource.data.memberUids || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().memberUids == [request.auth.uid] &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(workspaceId) &&
+        isValidWorkspace(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isVerifiedUser() && (
+          isAdmin() ||
+          (isWorkspaceRole(workspaceId, ['owner', 'admin']) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'businessType', 'memberUids', 'updatedAt'])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'lastInviteId', 'updatedAt']) &&
+            'lastInviteId' in incoming() &&
+            isValidPendingInviteForCaller(incoming().lastInviteId, workspaceId) &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+            request.auth.uid in incoming().memberUids)
+        );
+      allow delete: if isValidId(workspaceId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      match /members/{memberUid} {
+        allow get: if isValidId(workspaceId) && isValidId(memberUid) && (isWorkspaceMember(workspaceId) || isAdmin());
+        allow list: if isWorkspaceMember(workspaceId) || isAdmin();
+        allow create: if isVerifiedUser() &&
+          isValidId(workspaceId) &&
+          isValidId(memberUid) &&
+          isValidWorkspaceMember(incoming(), workspaceId, memberUid) &&
+          incoming().joinedAt == request.time && (
+            isAdmin() ||
+            (request.auth.uid == memberUid &&
+              incoming().role == 'owner' &&
+              exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+              get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid) ||
+            (request.auth.uid == memberUid &&
+              'inviteId' in incoming() &&
+              isValidPendingInviteForCaller(incoming().inviteId, workspaceId) &&
+              incoming().role == get(/databases/$(database)/documents/workspaceInvites/$(incoming().inviteId)).data.role)
+          );
+        allow update: if isValidId(workspaceId) &&
+          isValidId(memberUid) &&
+          isValidWorkspaceMember(incoming(), workspaceId, memberUid) &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().uid == existing().uid &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['role']) &&
+          incoming().role != 'owner' &&
+          existing().role != 'owner' &&
+          (isWorkspaceRole(workspaceId, ['owner', 'admin']) || isAdmin());
+        allow delete: if isValidId(workspaceId) &&
+          isValidId(memberUid) &&
+          existing().role != 'owner' &&
+          (isWorkspaceRole(workspaceId, ['owner', 'admin']) || (isVerifiedUser() && request.auth.uid == memberUid) || isAdmin());
+      }
+    }
+
+    // --- Email-Addressed Workspace Invites ---
+    match /workspaceInvites/{inviteId} {
+      allow get: if isValidId(inviteId) && isVerifiedUser() && (
+        existing().email == request.auth.token.email.lower() ||
+        isWorkspaceRole(existing().workspaceId, ['owner', 'admin']) ||
+        isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        resource.data.email == request.auth.token.email.lower() ||
+        resource.data.invitedByUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(inviteId) &&
+        isValidWorkspaceInvite(incoming()) &&
+        incoming().invitedByUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        (isWorkspaceRole(incoming().workspaceId, ['owner', 'admin']) || isAdmin());
+      allow update: if isValidId(inviteId) &&
+        isValidWorkspaceInvite(incoming()) &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().workspaceName == existing().workspaceName &&
+        incoming().email == existing().email &&
+        incoming().role == existing().role &&
+        incoming().invitedByUid == existing().invitedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+        isVerifiedUser() && (
+          isAdmin() ||
+          (existing().status == 'pending' && incoming().status == 'accepted' && existing().email == request.auth.token.email.lower()) ||
+          (existing().status == 'pending' && incoming().status == 'revoked' && isWorkspaceRole(existing().workspaceId, ['owner', 'admin']))
+        );
+      allow delete: if isValidId(inviteId) && isVerifiedUser() && (
+        isWorkspaceRole(existing().workspaceId, ['owner', 'admin']) || isAdmin()
+      );
+    }
+
+    // --- Reusable Saved Brand Kits ---
+    match /brandKits/{kitId} {
+      allow get: if isValidId(kitId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(kitId) &&
+        isValidSavedBrandKit(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(kitId) &&
+        isValidSavedBrandKit(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        isVerifiedUser() && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'brandKit'])
+          )
+        );
+      allow delete: if isValidId(kitId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- Public Draw Verification Certificates (PII-free) ---
+    match /verifications/{code} {
+      // Single-document lookup by verification code is intentionally public (contains no email/PII)
+      allow get: if isValidId(code);
+      // Listing all verifications is restricted to owner or admin
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(code) &&
+        isValidVerification(incoming(), code) &&
+        incoming().drawnAt == request.time &&
+        (isCampaignOwner(incoming().campaignId) || isAdmin()) &&
+        incoming().ownerId == get(/databases/$(database)/documents/campaigns/$(incoming().campaignId)).data.ownerId;
+      // Certificates are immutable proof records
+      allow update: if false;
+      allow delete: if isValidId(code) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- Campaigns ---
+    match /campaigns/{campaignId} {
+      allow get: if isValidId(campaignId) && (
+        existing().status == 'active' ||
+        (isVerifiedUser() && existing().ownerId == request.auth.uid) ||
+        ('workspaceId' in existing() && isWorkspaceMember(existing().workspaceId)) ||
+        isAdmin()
+      );
+
+      allow list: if isVerifiedUser() && (
+        resource.data.ownerId == request.auth.uid ||
+        ('workspaceId' in resource.data && isWorkspaceMember(resource.data.workspaceId)) ||
+        isAdmin()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(campaignId) &&
+        isValidCampaign(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (!('workspaceId' in incoming()) || isWorkspaceRole(incoming().workspaceId, ['owner', 'admin', 'editor']));
+
+      allow update: if isValidId(campaignId) &&
+        isValidCampaign(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isVerifiedUser() && (
+          isAdmin() || (
+            (existing().ownerId == request.auth.uid ||
+              ('workspaceId' in existing() && isWorkspaceRole(existing().workspaceId, ['owner', 'admin', 'editor']))) &&
+            existing().status != 'completed' && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['title', 'prizeTitle', 'description', 'status', 'drawTemplate', 'socialPlatform', 'triggerKeyword', 'requireTag', 'endsAt', 'workflowType', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['drawTemplate', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['brandKit', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['customFields', 'updatedAt'])
+            )
+          )
+        );
+
+      allow delete: if isValidId(campaignId) && isVerifiedUser() && (
+        existing().ownerId == request.auth.uid ||
+        ('workspaceId' in existing() && isWorkspaceRole(existing().workspaceId, ['owner', 'admin'])) ||
+        isAdmin()
+      );
+
+      // --- Entries Subcollection (Contains PII: email) ---
+      match /entries/{entryId} {
+        allow get: if isValidId(campaignId) &&
+          isValidId(entryId) &&
+          isVerifiedUser() && (
+            existing().ownerId == request.auth.uid ||
+            isCampaignTeamMember(campaignId) ||
+            isAdmin()
+          );
+
+        allow list: if isVerifiedUser() && (
+          resource.data.ownerId == request.auth.uid ||
+          isCampaignTeamMember(campaignId) ||
+          isAdmin()
+        );
+
+        allow create: if isValidId(campaignId) &&
+          isValidId(entryId) &&
+          isValidEntry(incoming(), campaignId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/campaigns/$(campaignId)) && (
+            (isVerifiedUser() && (
+              isCampaignTeamEditor(campaignId) || isAdmin()
+            ) && incoming().ownerId == get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerId) ||
+            (get(/databases/$(database)/documents/campaigns/$(campaignId)).data.status == 'active' &&
+              incoming().ownerId == get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerId &&
+              incoming().channel == 'form' &&
+              incoming().platform == 'web' &&
+              incoming().isWinner == false)
+          );
+
+        allow update: if isValidId(campaignId) &&
+          isValidId(entryId) &&
+          isValidEntry(incoming(), campaignId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().campaignId == existing().campaignId &&
+          incoming().createdAt == existing().createdAt &&
+          isVerifiedUser() && (
+            isAdmin() || (
+              isCampaignTeamEditor(campaignId) && (
+                incoming().diff(existing()).affectedKeys().hasOnly(['qualified']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['isWinner']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['qualified', 'isWinner']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['scoutingTier', 'scoutingStatus', 'scoutingScore'])
+              )
+            )
+          );
+
+        allow delete: if isValidId(campaignId) &&
+          isValidId(entryId) &&
+          isVerifiedUser() && (
+            existing().ownerId == request.auth.uid ||
+            isCampaignTeamEditor(campaignId) ||
+            isAdmin()
+          );
+      }
+
+      // --- Draws Subcollection ---
+      match /draws/{drawId} {
+        allow get: if isValidId(campaignId) &&
+          isValidId(drawId) &&
+          isVerifiedUser() && (
+            existing().ownerId == request.auth.uid ||
+            isCampaignTeamMember(campaignId) ||
+            isAdmin()
+          );
+
+        allow list: if isVerifiedUser() && (
+          resource.data.ownerId == request.auth.uid ||
+          isCampaignTeamMember(campaignId) ||
+          isAdmin()
+        );
+
+        allow create: if isValidId(campaignId) &&
+          isValidId(drawId) &&
+          isValidDrawRecord(incoming(), campaignId) &&
+          incoming().drawnAt == request.time &&
+          isVerifiedUser() &&
+          (isCampaignTeamEditor(campaignId) || isAdmin()) &&
+          incoming().ownerId == get(/databases/$(database)/documents/campaigns/$(campaignId)).data.ownerId &&
+          exists(/databases/$(database)/documents/campaigns/$(campaignId)/entries/$(incoming().entryId));
+
+        allow update: if false;
+
+        allow delete: if isValidId(campaignId) &&
+          isValidId(drawId) &&
+          isVerifiedUser() && (
+            existing().ownerId == request.auth.uid ||
+            isCampaignTeamEditor(campaignId) ||
+            isAdmin()
+          );
+      }
+    }
+  }
+}
